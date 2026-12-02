@@ -4,18 +4,22 @@ on:
   push:
     tags:
       - "v*"  # Match all version tags (v1.0.0, v2.0.0-beta.1, etc.)
+permissions:
+  contents: write
 jobs:
   main:
     name: Main
     runs-on: macos-latest
+    environment: release
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0  # Fetch all history for changelog generation
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
       - name: Get dependencies
@@ -26,8 +30,10 @@ jobs:
         run: go test ./...
       - name: Determine GoReleaser config
         id: config
+        env:
+          REF: ${{ github.ref }}
         run: |
-          if [[ "${{ github.ref }}" =~ ^refs/tags/v2\.0\.0-alpha ]]; then
+          if [[ "$REF" =~ ^refs/tags/v2\.0\.0-alpha ]]; then
             echo "config_file=.goreleaser.v2-alpha.yml" >> $GITHUB_OUTPUT
             echo "release_type=alpha" >> $GITHUB_OUTPUT
           else
@@ -37,20 +43,20 @@ jobs:
 
       - name: Run GoReleaser (Alpha)
         if: steps.config.outputs.release_type == 'alpha'
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
-          version: "~> v2"
+          version: v2.20.3
           args: release --config=${{ steps.config.outputs.config_file }} --clean
         env:
-          # set github personal access token in order to generate brew formula to external repository
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.GH_PAT }}
 
       - name: Run GoReleaser (Stable)
         if: steps.config.outputs.release_type == 'stable'
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
-          version: "~> v2"
+          version: v2.20.3
           args: release --config=${{ steps.config.outputs.config_file }} --clean
         env:
-          # set github personal access token in order to generate brew formula to external repository
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.GH_PAT }}
